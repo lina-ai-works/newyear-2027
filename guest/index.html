@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GUEST ROOM</title>
+<style>
+/* ============================================================
+   触らなくて大丈夫なエリア（ここから下はそのままでOK）
+   GUEST ROOM 2（絵の壁）：作品1点ずつ・名前だけ・参加者一覧つき
+   左右の飾りは画面の端に固定され、真ん中の壁だけが作品と一緒に流れます
+   ============================================================ */
+:root{
+  --night:#F7F0E4;        /* 到着したときの色（ロビーの白フェードに合わせます） */
+  --wall:#2B2033;         /* 壁の色（深い紫） */
+  --wall-hi:#3A2C45;      /* 壁の上のほう */
+  --wall-dk:#1F1726;      /* 壁の下のほう */
+  --floor:#2A211C;        /* 床の色（古い木の床） */
+  --floor-dk:#17110E;     /* 床の奥 */
+  --floor-lo:#362A22;     /* 床の手前 */
+  --seam:rgba(0,0,0,.45); /* 壁と床の境目 */
+  --lamp:rgba(255,196,120,.17);  /* 作品を照らすランプの光 */
+  --mat:#F3EEE3;          /* 額のマット */
+  --floor-line:rgba(255,255,255,.035);  /* 床板の線 */
+  --shadow:rgba(0,0,0,.55);     /* 作品の影 */
+  --shadow-sm:rgba(0,0,0,.35);
+  --on-wall-line:rgba(233,226,214,.26); /* 壁の上の枠線 */
+  --nav-bg:#17110E;       /* 下のナビの背景 */
+  --btn:#2B2033;          /* ロビーへ戻るボタン */
+  --btn-ink:#E9E2D6;
+  --on-wall:#E9E2D6;      /* 壁の上の文字 */
+  --on-wall-mute:#A99FB2; /* 壁の上の薄い文字 */
+  --ink:#1A1F24;          /* カードの文字 */
+  --ink-mute:#6B7178;     /* カードの薄い文字 */
+  --accent:#7A4520;       /* リンクの色 */
+  --brass:#8F7446;        /* 部屋名プレート */
+  --ease:cubic-bezier(.65,.05,.36,1);
+  --mincho:"Hiragino Mincho ProN","Yu Mincho","YuMincho","HGS明朝E",Georgia,serif;
+  --gothic:"Hiragino Sans","Yu Gothic","YuGothic","Helvetica Neue",Arial,sans-serif;
+  --card:clamp(168px,44vw,320px);
+  --gap:clamp(44px,9vw,96px);
+  --edge:clamp(30px,13vw,150px);
+  --eye:40%;              /* 作品を吊るす高さ（目線） */
+  /* 絵の部屋の寸法（絵は 1122 × 1402） */
+  --vh:1vh;
+  --room-h:calc(var(--vh) * 100);
+  --room-w:calc(var(--room-h) * .8003);
+  --side-x:min(0px, calc((100vw - var(--room-w)) / 2));  /* 画面が狭いときは外へ逃がす */
+  --shift-l:max(var(--side-x), calc(var(--side-l) * -0.45));
+  --shift-r:max(var(--side-x), calc(var(--side-r) * -0.45));
+  --side-l:calc(var(--room-h) * .2354);   /* 左の飾りの幅 */
+  --side-r:calc(var(--room-h) * .1726);   /* 右の飾りの幅 */
+  --edge-l:var(--edge);
+  --edge-r:var(--edge);
+}
+@supports (height:1svh){ :root{ --vh:1svh; } }
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--night)}
+body{font-family:var(--gothic);color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+img{display:block}
+:focus-visible{outline:2px solid var(--on-wall);outline-offset:3px}
+
+/* ---------- 到着したときの暗転 ---------- */
+#fade{position:fixed;inset:0;z-index:50;background:var(--night);pointer-events:none;
+  opacity:1;transition:opacity .9s ease}
+#fade.off{opacity:0}
+
+/* ---------- 会場 ---------- */
+#gallery{position:fixed;inset:0;z-index:10}
+#rooms{display:flex;height:100%;width:100%;
+  transition:transform .6s var(--ease)}
+/* 壁。上がほんの少し明るく、床に近いほど沈みます */
+.room{flex:0 0 100%;height:100%;position:relative;overflow:hidden;
+  background:linear-gradient(180deg,
+    var(--wall-hi,var(--room-bg)) 0%,
+    var(--room-bg) 52%,
+    var(--wall-lo,var(--room-bg)) var(--horizon,76%))}
+/* 床。壁の絵を使うときは、絵の中に床があるので出しません */
+.room::after{
+  content:"";position:absolute;left:0;right:0;top:var(--horizon,76%);bottom:0;z-index:2;
+  background:
+    linear-gradient(180deg,var(--tatami-a) 0%,var(--tatami-b) 100%),
+    repeating-linear-gradient(90deg,rgba(0,0,0,.05) 0 1px,transparent 1px 96px);
+  background-position:0 0,calc(var(--pan,0px) * .34) 0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3);
+}
+/* 壁と床の境目 */
+.room::before{
+  content:"";position:absolute;left:0;right:0;top:var(--horizon,76%);height:1px;z-index:2;
+  background:var(--horizon-line);
+}
+.room.has-wall::before,.room.has-wall::after{display:none}
+/* 真ん中の壁（作品と一緒に横へ流れます） */
+.bg-mid{
+  position:absolute;inset:0;z-index:1;
+  background-image:var(--mid-url);
+  background-repeat:no-repeat;
+  background-size:cover;
+  background-position:center;
+}
+/* 左右の飾り（画面の端に固定）… クリスマスでは使いません */
+.side{display:none;
+  position:absolute;top:0;bottom:0;z-index:5;pointer-events:none;
+  background-repeat:no-repeat;background-size:auto 100%;
+}
+.side.l{left:var(--shift-l);width:var(--side-l);background-image:var(--left-url);
+  background-position:left center;
+  -webkit-mask-image:linear-gradient(90deg,#000 88%,transparent 100%);
+          mask-image:linear-gradient(90deg,#000 88%,transparent 100%)}
+.side.r{right:var(--shift-r);width:var(--side-r);background-image:var(--right-url);
+  background-position:right center;
+  -webkit-mask-image:linear-gradient(270deg,#000 86%,transparent 100%);
+          mask-image:linear-gradient(270deg,#000 86%,transparent 100%)}
+.flame{position:absolute;border-radius:50%;mix-blend-mode:screen;
+  background:radial-gradient(closest-side,rgba(255,176,86,.5),transparent);
+  opacity:.4;animation:flicker 3.6s ease-in-out infinite}
+@keyframes flicker{0%,100%{opacity:.3}20%{opacity:.58}35%{opacity:.38}55%{opacity:.66}72%{opacity:.36}88%{opacity:.54}}
+.wall-scroll{
+  position:absolute;inset:0;z-index:3;
+  overflow-x:auto;overflow-y:hidden;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;
+}
+.wall-scroll::-webkit-scrollbar{display:none}
+/* 部屋の両端に置く飾り（作品と一緒に流れます） */
+.side-deco{flex:0 0 auto;align-self:center;pointer-events:none;
+  position:relative;height:var(--deco-h,62svh);
+  transform:translateY(var(--deco-y,0px))}
+.side-deco img{height:100%;width:auto;display:block;
+  -webkit-user-drag:none;user-select:none}
+
+.wall{
+  position:relative;height:100%;min-width:100%;width:max-content;
+  display:flex;align-items:center;gap:var(--gap);
+  padding-left:var(--edge-l);padding-right:var(--edge-r);
+  transform:translateY(calc(var(--eye) - 50%));
+}
+
+/* 部屋名プレート */
+.plate{
+  position:absolute;left:var(--edge-l);top:calc(50% - var(--eye) + 64px + env(safe-area-inset-top));z-index:6;
+  padding:9px 17px;background:linear-gradient(180deg,#A38656,var(--brass));
+  border:1px solid rgba(255,255,255,.2);border-radius:1px;
+  box-shadow:0 4px 12px rgba(0,0,0,.45);
+  font-family:var(--mincho);font-size:10px;letter-spacing:.36em;text-indent:.36em;
+  color:#231A0E;white-space:nowrap;
+}
+.plate small{display:block;margin-top:3px;font-size:9px;letter-spacing:.2em;
+  text-indent:.2em;opacity:.72}
+
+/* 作品 */
+.art{position:relative;flex:0 0 var(--card);width:var(--card);cursor:pointer}
+.art.empty{cursor:default}
+/* 作品の上から当たるランプの光 */
+.art::before{
+  content:"";position:absolute;left:-45%;right:-45%;top:-48%;height:130%;
+  z-index:-1;pointer-events:none;
+  background:radial-gradient(50% 50% at 50% 40%,var(--lamp),transparent 72%);
+}
+.art .frame{
+  position:relative;background:var(--mat);padding:clamp(7px,1.8vw,11px);
+  box-shadow:0 1px 0 rgba(255,255,255,.5) inset,
+             0 16px 30px var(--shadow),
+             0 3px 8px var(--shadow-sm);
+  transition:transform .35s var(--ease),box-shadow .35s var(--ease);
+}
+.art:not(.empty):hover .frame{transform:translateY(-4px);
+  box-shadow:0 22px 38px var(--shadow),0 4px 10px var(--shadow-sm)}
+.art img,.art video{width:100%;height:auto;max-height:calc(var(--vh) * 40);object-fit:contain;background:#E9E4DA;display:block}
+/* 画像がまだ無いとき */
+.ghost{
+  width:100%;aspect-ratio:3/4;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:8px;
+  background:repeating-linear-gradient(45deg,#ECE7DD 0 9px,#E4DED3 9px 18px);
+  max-height:calc(var(--vh) * 40);
+  border:1px dashed #B3AA9A;color:#7A7266;text-align:center;padding:12px;
+}
+.ghost b{font-family:var(--gothic);font-size:12px;letter-spacing:.08em;color:#5C554A}
+.ghost span{font-size:10.5px;line-height:1.6}
+/* 作品の下の小さなラベル */
+.tag{margin-top:14px;font-size:10px;letter-spacing:.13em;color:var(--on-wall-mute);
+  text-align:center;line-height:1.6}
+.tag b{display:block;font-weight:400;font-family:var(--mincho);font-size:12px;
+  letter-spacing:.1em;color:var(--on-wall);margin-bottom:2px}
+/* 壁の終わりの出口 */
+.exit{
+  flex:0 0 auto;align-self:center;display:flex;flex-direction:column;
+  align-items:center;gap:12px;padding:0 clamp(6px,3vw,26px);
+  font-family:var(--mincho);color:var(--on-wall-mute);letter-spacing:.28em;text-indent:.28em;
+  font-size:11px;white-space:nowrap;
+}
+.exit .arch{
+  position:relative;
+  width:clamp(56px,15vw,84px);aspect-ratio:2/3;border-radius:999px 999px 0 0;
+  background:linear-gradient(180deg,#0B080D,#171019);
+  box-shadow:inset 0 0 0 1px rgba(255,196,120,.18),0 0 26px rgba(255,180,90,.14);
+}
+.exit .arch::after{
+  content:"";position:absolute;left:50%;bottom:0;translate:-50% 0;
+  width:60%;height:46%;border-radius:999px 999px 0 0;
+  background:radial-gradient(closest-side,rgba(255,190,110,.5),transparent);
+  animation:flicker 4.2s ease-in-out infinite;
+}
+
+/* プロフィールの部屋 */
+/* プロフィールの部屋は、カードを画面の真ん中に置きます
+   （左右の飾りはカードの後ろへ回して、文字が隠れないようにします） */
+.profile-room .wall{align-items:center;justify-content:center;
+  padding-left:16px;padding-right:16px;transform:none}
+.profile-room .side{z-index:1}
+.profile-room .card{
+  max-width:min(560px, calc(100vw - 32px));
+  max-height:calc(100% - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y:auto;overscroll-behavior:contain;
+}
+.card{
+  max-width:min(560px,88vw);background:#FAF7F1;padding:clamp(26px,6vw,44px);
+  box-shadow:0 18px 40px rgba(0,0,0,.5),0 3px 10px rgba(0,0,0,.3);
+  text-align:center;max-height:78vh;overflow-y:auto;
+}
+.card .name{font-family:var(--mincho);font-size:clamp(19px,5vw,26px);
+  letter-spacing:.18em;text-indent:.18em;margin-bottom:6px}
+.card .role{font-size:10px;letter-spacing:.34em;text-indent:.34em;
+  color:var(--ink-mute);margin-bottom:22px}
+.card .bio{font-size:13.5px;line-height:2.05;color:#3C444B;text-align:left;
+  white-space:pre-wrap;margin-bottom:26px}
+.card .links{display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
+.card .links a{
+  text-decoration:none;font-size:11.5px;letter-spacing:.16em;color:var(--accent);
+  border:1px solid rgba(122,69,32,.34);padding:9px 17px;transition:background .25s;
+}
+.card .links a:hover{background:rgba(122,69,32,.07)}
+.card .closing{
+  margin-top:clamp(24px,5vw,34px);padding-top:clamp(18px,4vw,24px);
+  border-top:1px solid rgba(60,68,75,.14);
+  font-family:var(--mincho);font-size:12.5px;letter-spacing:.14em;
+  line-height:2;color:#5A6168;white-space:pre-wrap;
+}
+/* ロビーへ戻る／常設ギャラリーへ */
+.card .ways{
+  margin-top:clamp(20px,4vw,28px);
+  display:flex;flex-wrap:wrap;gap:10px;justify-content:center;
+}
+.card .ways:empty{display:none}
+.card .ways a{
+  text-decoration:none;font-family:var(--mincho);font-size:12.5px;letter-spacing:.2em;
+  padding:12px 22px;transition:background .25s,color .25s;
+}
+.card .ways .to-lobby{background:var(--btn);color:var(--btn-ink);border:1px solid var(--btn)}
+.card .ways .to-lobby:hover{filter:brightness(1.18)}
+.card .ways .to-gallery{color:var(--btn);border:1px solid var(--btn)}
+.card .ways .to-gallery:hover{background:rgba(128,128,128,.08)}
+
+/* ---------- 下のナビ ---------- */
+#nav{
+  position:fixed;left:0;right:0;bottom:0;z-index:20;
+  display:flex;align-items:center;justify-content:center;gap:clamp(12px,4vw,26px);
+  padding:14px 16px calc(14px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,transparent,rgba(247,238,226,.86) 55%);
+}
+.navbtn{
+  font-family:var(--mincho);font-size:11.5px;letter-spacing:.2em;color:var(--on-wall);
+  padding:9px 14px;border:1px solid var(--on-wall-line);white-space:nowrap;
+  background:rgba(252,250,245,.72);
+  transition:background .25s,opacity .25s;
+}
+.navbtn:hover{background:rgba(252,250,245,.95)}
+.navbtn[disabled]{opacity:.22;pointer-events:none}
+.dots{display:flex;gap:8px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--on-wall-line);
+  transition:background .3s,transform .3s;cursor:pointer}
+.dots i.on{background:var(--on-wall);transform:scale(1.35)}
+
+/* ---------- 上のボタン（ロビー・BGM） ---------- */
+#toLobby,#bgm{
+  position:fixed;top:calc(14px + env(safe-area-inset-top));z-index:30;
+  height:40px;background:rgba(252,250,245,.82);border:1px solid var(--on-wall-line);
+  color:var(--on-wall);backdrop-filter:blur(3px);
+  box-shadow:0 3px 10px rgba(80,60,40,.18);transition:background .25s,opacity .5s,visibility .5s;
+}
+#toLobby{
+  left:14px;display:flex;align-items:center;padding:0 16px;border-radius:999px;
+  text-decoration:none;font-family:var(--mincho);font-size:12px;letter-spacing:.18em;
+}
+#toLobby:hover{background:rgba(255,246,232,.98)}
+#toLobby[hidden]{display:none}
+#bgm{right:14px;width:40px;border-radius:50%;font-size:15px;line-height:1;
+  opacity:0;visibility:hidden}
+#bgm.ready{opacity:1;visibility:visible}
+#bgm.playing{background:var(--on-wall);color:#FCFAF5;border-color:var(--on-wall)}
+
+/* ---------- 拡大表示 ---------- */
+#lightbox{
+  position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:clamp(18px,4vh,30px);
+  padding:max(52px,env(safe-area-inset-top)) 22px max(30px,env(safe-area-inset-bottom));
+  background:radial-gradient(58% 46% at 50% 42%,rgba(50,46,52,.92),rgba(8,7,9,.97));
+  opacity:0;visibility:hidden;transition:opacity .45s var(--ease),visibility .45s;
+}
+#lightbox.on{opacity:1;visibility:visible}
+#lightbox img,#lightbox video{
+  max-width:min(92vw,780px);max-height:62vh;width:auto;height:auto;
+  background:#120E15;padding:clamp(8px,1.6vw,13px);
+  box-shadow:0 0 70px rgba(255,210,150,.14),0 26px 56px rgba(0,0,0,.6);
+  transform:scale(.965);transition:transform .5s var(--ease);
+}
+#lightbox.on img,#lightbox.on video{transform:scale(1)}
+.lb-text{max-width:min(92vw,520px);text-align:center}
+.lb-text h2{font-family:var(--mincho);font-weight:400;
+  font-size:clamp(16px,4.4vw,21px);letter-spacing:.13em;text-indent:.13em;
+  color:#F2EEE6;margin-bottom:11px;line-height:1.6}
+.lb-text p{font-size:12.5px;line-height:2;color:#B5ABBD;white-space:pre-wrap}
+#lbclose{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top));
+  width:42px;height:42px;color:#E4DDD2;font-size:20px}
+
+/* ---------- 作品を保存しにくくする ---------- */
+.art img,.art video,#lightbox img,#lightbox video,.card img{
+  -webkit-user-select:none;user-select:none;
+  -webkit-user-drag:none;user-drag:none;
+  -webkit-touch-callout:none;      /* iPhoneの長押しメニューを出さない */
+  pointer-events:auto;
+}
+/* 作品の上に透明な膜をかぶせ、画像を直接つかめないようにする */
+.art .frame::after{
+  content:"";position:absolute;inset:0;z-index:2;
+}
+
+/* ---------- 到着したときの案内 ---------- */
+#hint{
+  position:fixed;left:50%;top:50%;translate:-50% -50%;z-index:25;
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  padding:clamp(22px,5vw,32px) clamp(26px,7vw,44px);
+  background:rgba(54,38,24,.82);backdrop-filter:blur(4px);
+  text-align:center;pointer-events:none;
+  opacity:0;visibility:hidden;
+  transition:opacity .9s var(--ease),visibility .9s;
+}
+#hint.on{opacity:1;visibility:visible}
+#hint .t{
+  font-family:var(--mincho);font-size:clamp(17px,4.8vw,24px);
+  letter-spacing:.16em;text-indent:.16em;color:#F4EFE6;line-height:1.5;
+}
+#hint .n{
+  font-family:var(--mincho);font-size:clamp(11px,3vw,13px);
+  letter-spacing:.3em;text-indent:.3em;color:#C8BEB2;
+  padding-bottom:14px;margin-bottom:4px;
+  border-bottom:1px solid rgba(233,226,214,.16);
+}
+#hint .a{
+  font-family:var(--mincho);font-size:clamp(12px,3.3vw,14px);
+  letter-spacing:.14em;color:#EDE7DC;white-space:nowrap;
+}
+#hint .b{
+  font-family:var(--mincho);font-size:clamp(10.5px,2.9vw,12px);
+  letter-spacing:.12em;color:#D9CDBC;white-space:nowrap;
+}
+
+@media (prefers-reduced-motion:reduce){
+  *{transition-duration:.01ms !important;animation:none !important}
+}
+/* ---------- GUEST ROOM だけの形 ---------- */
+.tag.guest-name{margin-top:14px}
+.tag.guest-name b{margin-bottom:0;font-size:12.5px;letter-spacing:.14em}
+
+/* 参加者一覧 */
+.card.guests{width:min(640px,90vw);max-width:none;text-align:center}
+.profile-room .card.guests{max-width:none}
+.card .list-e{font-family:var(--mincho);font-size:10px;letter-spacing:.4em;text-indent:.4em;color:var(--ink-mute)}
+.card .list-t{font-family:var(--mincho);font-size:clamp(17px,4.6vw,22px);letter-spacing:.18em;text-indent:.18em;margin:6px 0 8px}
+.card .list-lead{font-size:12.5px;line-height:1.9;color:#5A6168;white-space:pre-wrap;margin-bottom:22px}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 14px;
+  text-align:center;margin-bottom:6px}
+@media (max-width:420px){
+  .people{grid-template-columns:repeat(3,1fr);gap:14px 6px}
+  .person .icon{width:52px;height:52px;font-size:18px}
+  .person .pn{font-size:11.5px;letter-spacing:.04em}
+  .person a{font-size:9.5px;padding:5px 8px;letter-spacing:.06em}
+}
+/* 一覧の部屋は、上下のボタンにかからない位置に */
+.card.guests{margin-top:calc(10px + env(safe-area-inset-top))}
+.person{display:flex;flex-direction:column;align-items:center;gap:7px}
+.person .icon{width:64px;height:64px;border-radius:50%;overflow:hidden;flex:0 0 auto;
+  background:#EFEAE0;box-shadow:0 0 0 1px rgba(60,68,75,.12),0 4px 12px rgba(38,42,46,.16);
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--mincho);font-size:22px;color:#8A7E70}
+.person .icon img{width:100%;height:100%;object-fit:cover;display:block;
+  -webkit-user-select:none;user-select:none;-webkit-user-drag:none;-webkit-touch-callout:none}
+.person .pn{font-family:var(--mincho);font-size:13px;letter-spacing:.08em;line-height:1.5;color:#2F353B;word-break:break-all}
+.person a{text-decoration:none;font-size:10.5px;letter-spacing:.12em;color:var(--accent);
+  border:1px solid rgba(122,69,32,.32);padding:6px 12px;transition:background .25s}
+.person a:hover{background:rgba(122,69,32,.07)}
+</style>
+</head>
+<body>
+
+<!-- 会場 -->
+<main id="gallery"><div id="rooms"></div></main>
+
+<!-- ナビ -->
+<nav id="nav">
+  <button class="navbtn" id="prev">← 前の部屋</button>
+  <div class="dots" id="dots"></div>
+  <button class="navbtn" id="next">次の部屋 →</button>
+</nav>
+
+<!-- 到着したときの案内 -->
+<div id="hint"><div class="t"></div><div class="n"></div><div class="a"></div><div class="b"></div></div>
+
+<!-- 上のボタン -->
+<a id="toLobby" href="#" hidden>ロビーへ</a>
+<button id="bgm" aria-label="BGMを再生">♪</button>
+
+<!-- 拡大表示 -->
+<div id="lightbox">
+  <button id="lbclose" aria-label="閉じる">✕</button>
+  <img id="lbimg" alt="">
+  <div class="lb-text"><h2 id="lbtitle"></h2><p id="lbcap"></p></div>
+</div>
+
+<div id="fade"></div>
+
+<script>
+/* ============================================================
+   ★ ここだけ書き換えてください ★（GUEST ROOM は主催者が入力します）
+   ============================================================ */
+
+const CONFIG = {
+  title:    "GUEST ROOM",                     // 到着したときに大きく出る文字
+  sub:      "ゲストのお部屋",                   // その下の小さな文字
+  listTitle:"ご参加のみなさん",                 // 参加者一覧の見出し
+  lead:     "作品をお寄せくださったみなさまです。",  // 一覧の上のひとこと（空でもOK）
+  closing:  "ご覧いただき、ありがとうございました。",
+  wall:     "newyear",
+  wallFile: "",                               // 壁の絵。空にすると、無地の色だけになります
+  /* 部屋の両端に置く飾り。空にすると出ません */
+  deco: {
+    left:  "https://lina-ai-works.github.io/lx7k2m9/deco/newyear/left.webp",
+    right: "https://lina-ai-works.github.io/lx7k2m9/deco/newyear/right.webp",
+    height: 46,   // 大きさ（画面の高さに対する％）
+    offset: 13    // 上下の位置（＋で下へ、−で上へ。svh）
+  }
+};
+
+/* 参加するゲスト（10名・上から順に並びます）
+   ・title は作品タイトル（拡大したときに名前の下に出ます。空でもOK）
+   ・file は作品のファイル名、icon はアイコン画像（無ければ名前の頭文字が出ます）
+   ・link はリンクを1つだけ。URLが空ならボタンは出ません
+   ・参加しない人の行は、行ごと消してください */
+const GUESTS = [
+  { name:"ゲスト 01", title:"作品タイトル", file:"art01.png", icon:"icon01.png", link:{ label:"Instagram", url:"" } },
+  { name:"ゲスト 02", title:"作品タイトル", file:"art02.png", icon:"icon02.png", link:{ label:"Instagram", url:"" } },
+  { name:"ゲスト 03", title:"作品タイトル", file:"art03.png", icon:"icon03.png", link:{ label:"Instagram", url:"" } },
+  { name:"ゲスト 04", title:"作品タイトル", file:"art04.png", icon:"icon04.png", link:{ label:"Instagram", url:"" } },
+  { name:"ゲスト 05", title:"作品タイトル", file:"art05.png", icon:"icon05.png", link:{ label:"Instagram", url:"" } },
+  { name:"ゲスト 06", title:"作品タイトル", file:"art06.png", icon:"icon06.png", link:{ label:"Instagram", url:"" } },
+  { name:"ゲスト 07", title:"作品タイトル", file:"art07.png", icon:"icon07.png", link:{ label:"Instagram", url:"" } },
+  { name:"ゲスト 08", title:"作品タイトル", file:"art08.png", icon:"icon08.png", link:{ label:"Instagram", url:"" } },
+  { name:"ゲスト 09", title:"作品タイトル", file:"art09.png", icon:"icon09.png", link:{ label:"Instagram", url:"" } },
+  { name:"ゲスト 10", title:"作品タイトル", file:"art10.png", icon:"icon10.png", link:{ label:"Instagram", url:"" } }
+];
+
+/* ロビーのURL。クリスマス展のロビーを直接指しています */
+const LOBBY_URL = "https://lina-ai-works.github.io/newyear-2027/lobby.html";
+
+/* ============================================================
+   ここから下は触らなくて大丈夫です
+   ============================================================ */
+
+const GUESTS_MAX = 10;
+
+/* ---- 壁 @@WALLS_BEGIN@@ ---- */
+const DARK = {
+  "room-bg":"#151016","mat":"#F3EEE3","lamp":"rgba(255,196,120,.13)",
+  "wall-hi":"#1E1820","wall-lo":"#100C13",
+  "tatami-a":"#2A211C","tatami-b":"#17110E","horizon-line":"rgba(255,255,255,.07)",
+  "shadow":"rgba(0,0,0,.55)","shadow-sm":"rgba(0,0,0,.35)",
+  "on-wall":"#EDE6DA","on-wall-mute":"#B3A99E","on-wall-line":"rgba(237,230,218,.26)",
+  "btn":"#241C26","btn-ink":"#EDE6DA"
+};
+const LIGHT = {
+  "room-bg":"#E7D7C6","mat":"#FCFAF5","lamp":"rgba(255,214,150,.16)",
+  "wall-hi":"#F2E6D8","wall-lo":"#DFCDB8",
+  "tatami-a":"#DAC9A8","tatami-b":"#C7B491","horizon-line":"rgba(92,72,46,.22)",
+  "shadow":"rgba(40,32,24,.34)","shadow-sm":"rgba(40,32,24,.2)",
+  "on-wall":"#2B241D","on-wall-mute":"#6A6055","on-wall-line":"rgba(43,36,29,.26)",
+  "btn":"#3A3128","btn-ink":"#F6F1E6"
+};
+const WALLS = {
+  newyear: { label:"新春の広間", file:"wall", ink:LIGHT }
+};
+
+/* ---- @@WALLS_END@@ ---- */
+
+/* 選んだ壁をあてる（名前が違っていたら墨） */
+const WALL = WALLS[CONFIG.wall] || WALLS.newyear;
+(function(){
+  const r = document.documentElement.style;
+  Object.keys(WALL.ink).forEach(k => r.setProperty('--' + k, WALL.ink[k]));
+  /* 壁の絵を使うときだけ。空なら無地の色のままです */
+  if (CONFIG.wallFile) r.setProperty('--mid-url', 'url("' + CONFIG.wallFile + '")');
+})();
+
+/* 部屋の両端に置く飾りをつくります */
+const DECO = CONFIG.deco || {};
+function makeDeco(file){
+  if (!file) return null;
+  const d = document.createElement('div');
+  d.className = 'side-deco';
+  d.style.setProperty('--deco-h', (DECO.height || 62) + 'svh');
+  /* svh なので、どの端末でも同じ位置になります */
+  d.style.setProperty('--deco-y', (DECO.offset || 0) + 'svh');
+  const im = document.createElement('img');
+  im.alt = ''; im.draggable = false;
+  im.onerror = () => d.remove();
+  im.src = file;
+  d.appendChild(im);
+  return d;
+}
+
+/* 部屋に壁の絵を敷きます */
+function dressRoom(sec){
+  if (!CONFIG.wallFile) return;   /* 絵が無いときは、無地の壁と床のままにします */
+  sec.classList.add('has-wall');
+  const mid = document.createElement('div');
+  mid.className = 'bg-mid';
+  sec.appendChild(mid);
+}
+
+const $ = s => document.querySelector(s);
+const roomsEl = $('#rooms');
+let index = 0;
+const isMovie = f => /\.(mp4|webm|mov)$/i.test(f);
+
+document.title = CONFIG.title;
+
+const guests = GUESTS.filter(g => g && g.name).slice(0, GUESTS_MAX);
+
+/* 展示室 */
+const sec = document.createElement('section');
+sec.className = 'room';
+dressRoom(sec);
+const scroll = document.createElement('div');
+scroll.className = 'wall-scroll';
+const wall = document.createElement('div');
+wall.className = 'wall';
+
+const plate = document.createElement('div');
+plate.className = 'plate';
+plate.innerHTML = esc(CONFIG.title) + (CONFIG.sub ? '<small>' + esc(CONFIG.sub) + '</small>' : '');
+wall.appendChild(plate);
+
+const decoL = makeDeco(DECO.left);
+if (decoL) wall.appendChild(decoL);
+
+guests.forEach(g => wall.appendChild(makeArt(g)));
+
+const decoR = makeDeco(DECO.right);
+if (decoR) wall.appendChild(decoR);
+
+const exit = document.createElement('button');
+exit.className = 'exit';
+exit.innerHTML = '<span class="arch"></span>参加者一覧へ';
+exit.addEventListener('click', () => go(1));
+wall.appendChild(exit);
+
+scroll.appendChild(wall);
+scroll.addEventListener('scroll', () => {
+  sec.style.setProperty('--pan', (-scroll.scrollLeft) + 'px');
+}, { passive:true });
+sec.appendChild(scroll);
+roomsEl.appendChild(sec);
+
+/* 参加者一覧の部屋 */
+const psec = document.createElement('section');
+psec.className = 'room profile-room';
+dressRoom(psec);
+const pscroll = document.createElement('div');
+pscroll.className = 'wall-scroll';
+const pwall = document.createElement('div');
+pwall.className = 'wall';
+
+const card = document.createElement('div');
+card.className = 'card guests';
+card.innerHTML =
+  '<div class="list-e">' + esc(CONFIG.title) + '</div>' +
+  '<div class="list-t">' + esc(CONFIG.listTitle) + '</div>' +
+  (CONFIG.lead ? '<div class="list-lead">' + esc(CONFIG.lead) + '</div>' : '');
+
+const people = document.createElement('div');
+people.className = 'people';
+guests.forEach(g => {
+  const p = document.createElement('div');
+  p.className = 'person';
+  const icon = document.createElement('div');
+  icon.className = 'icon';
+  const initial = () => { icon.innerHTML = ''; icon.textContent = Array.from(g.name.trim())[0] || ''; };
+  if (g.icon){
+    const img = new Image();
+    img.alt = '';
+    img.draggable = false;
+    img.onerror = initial;
+    img.src = g.icon;
+    icon.appendChild(img);
+  } else initial();
+  p.appendChild(icon);
+  const nm = document.createElement('div');
+  nm.className = 'pn';
+  nm.textContent = g.name;
+  p.appendChild(nm);
+  if (g.link && g.link.url){
+    const a = document.createElement('a');
+    a.href = g.link.url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = g.link.label || 'LINK';
+    p.appendChild(a);
+  }
+  people.appendChild(p);
+});
+card.appendChild(people);
+
+if (CONFIG.closing){
+  const c = document.createElement('div');
+  c.className = 'closing';
+  c.textContent = CONFIG.closing;
+  card.appendChild(c);
+}
+if (LOBBY_URL){
+  const ways = document.createElement('div');
+  ways.className = 'ways';
+  ways.innerHTML = '<a class="to-lobby" href="' + esc(LOBBY_URL) + '">ロビーへ戻る</a>';
+  card.appendChild(ways);
+}
+pwall.appendChild(card);
+pscroll.appendChild(pwall);
+psec.appendChild(pscroll);
+roomsEl.appendChild(psec);
+
+const TOTAL = 2;
+
+if (LOBBY_URL){
+  $('#toLobby').href = LOBBY_URL;
+  $('#toLobby').hidden = false;
+}
+
+/* 作品パネル（下には名前だけ） */
+function makeArt(g){
+  const el = document.createElement('div');
+  el.className = 'art';
+  el.setAttribute('role','button');
+  el.tabIndex = 0;
+
+  const frame = document.createElement('div');
+  frame.className = 'frame';
+  const movie = isMovie(g.file);
+  let hasMedia = true;
+
+  const media = document.createElement(movie ? 'video' : 'img');
+  if (movie){
+    media.muted = true; media.loop = true; media.autoplay = true;
+    media.playsInline = true; media.setAttribute('playsinline','');
+    media.preload = 'metadata';
+  } else {
+    media.alt = g.name || '';
+    media.loading = 'lazy';
+  }
+  media.onerror = () => {
+    hasMedia = false;
+    el.classList.add('empty');
+    el.removeAttribute('role');
+    el.tabIndex = -1;
+    frame.innerHTML =
+      '<div class="ghost"><b>' + esc(g.file) + '</b>' +
+      '<span>この名前でファイルを置くと<br>ここに表示されます</span></div>';
+  };
+  media.src = g.file;
+  frame.appendChild(media);
+  el.appendChild(frame);
+
+  if (movie && 'IntersectionObserver' in window){
+    new IntersectionObserver(es => es.forEach(e => {
+      if (e.isIntersecting) media.play().catch(() => {});
+      else media.pause();
+    }), { threshold:0.1 }).observe(el);
+  }
+
+  const tag = document.createElement('div');
+  tag.className = 'tag guest-name';
+  tag.innerHTML = '<b>' + esc(g.name) + '</b>';
+  el.appendChild(tag);
+
+  const open = () => { if (hasMedia) openLightbox(g); };
+  el.addEventListener('click', open);
+  el.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); open(); }
+  });
+  return el;
+}
+
+/* 部屋の移動 */
+const dots = $('#dots');
+for (let i = 0; i < TOTAL; i++){
+  const d = document.createElement('i');
+  d.addEventListener('click', () => go(i));
+  dots.appendChild(d);
+}
+function go(i){
+  index = Math.max(0, Math.min(TOTAL - 1, i));
+  roomsEl.style.transform = 'translateX(' + (-index * 100) + '%)';
+  [...dots.children].forEach((d, n) => d.classList.toggle('on', n === index));
+  $('#prev').disabled = index === 0;
+  $('#next').disabled = index === TOTAL - 1;
+}
+$('#prev').addEventListener('click', () => go(index - 1));
+$('#next').addEventListener('click', () => go(index + 1));
+go(0);
+
+/* 到着 */
+function arrive(){
+  setTimeout(() => $('#fade').classList.add('off'), 80);
+  const hint = $('#hint');
+  const touch = window.matchMedia('(hover: none)').matches;
+  hint.querySelector('.t').textContent = CONFIG.title;
+  hint.querySelector('.n').textContent = CONFIG.sub || '';
+  hint.querySelector('.a').textContent =
+    touch ? '← 横にスワイプして展示をご覧ください →'
+          : '← 横にスクロールして展示をご覧ください →';
+  hint.querySelector('.b').textContent =
+    touch ? '作品をタップすると拡大できます'
+          : '作品をクリックすると拡大できます';
+  setTimeout(() => hint.classList.add('on'), 500);
+  setTimeout(() => hint.classList.remove('on'), 4500);
+}
+arrive();
+
+/* 拡大表示（名前と、リンクがあればボタン） */
+const lb = $('#lightbox');
+function openLightbox(g){
+  const movie = isMovie(g.file);
+  const old = document.getElementById('lbimg');
+  const m = document.createElement(movie ? 'video' : 'img');
+  m.id = 'lbimg';
+  if (movie){
+    m.controls = true; m.loop = true; m.autoplay = true;
+    m.playsInline = true; m.setAttribute('playsinline','');
+  } else {
+    m.alt = g.name || '';
+  }
+  m.src = g.file;
+  old.replaceWith(m);
+  $('#lbtitle').textContent = g.name || '';
+  $('#lbcap').textContent = g.title || '';
+  lb.classList.add('on');
+}
+function closeLightbox(){
+  lb.classList.remove('on');
+  const m = document.getElementById('lbimg');
+  if (m && m.tagName === 'VIDEO') m.pause();
+}
+$('#lbclose').addEventListener('click', closeLightbox);
+lb.addEventListener('click', e => { if (e.target === lb) closeLightbox(); });
+
+document.addEventListener('keydown', e => {
+  if (lb.classList.contains('on')){
+    if (e.key === 'Escape') closeLightbox();
+    return;
+  }
+  if (e.key === 'ArrowRight') go(index + 1);
+  if (e.key === 'ArrowLeft')  go(index - 1);
+});
+
+/* BGM（music.mp3 があるときだけボタンが出ます） */
+const bgmBtn = $('#bgm');
+const audio = new Audio('music.mp3');
+audio.loop = true;
+audio.volume = 0.22;
+audio.preload = 'none';
+if (location.protocol === 'file:') {
+  audio.preload = 'metadata';
+  audio.addEventListener('loadedmetadata', () => bgmBtn.classList.add('ready'), { once:true });
+} else {
+  fetch('music.mp3', { method:'HEAD' })
+    .then(r => { if (r.ok) bgmBtn.classList.add('ready'); })
+    .catch(() => {});
+}
+bgmBtn.addEventListener('click', () => {
+  if (audio.paused){
+    audio.play().then(() => {
+      bgmBtn.classList.add('playing');
+      bgmBtn.setAttribute('aria-label','BGMを停止');
+    }).catch(() => {});
+  } else {
+    audio.pause();
+    bgmBtn.classList.remove('playing');
+    bgmBtn.setAttribute('aria-label','BGMを再生');
+  }
+});
+
+/* 右クリック／ドラッグでの保存を抑止します（スクリーンショットは防げません） */
+document.addEventListener('contextmenu', e => {
+  if (e.target.closest('.art, #lightbox, .card')) e.preventDefault();
+});
+document.addEventListener('dragstart', e => {
+  if (e.target.tagName === 'IMG' || e.target.tagName === 'VIDEO') e.preventDefault();
+});
+
+function esc(s){
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
