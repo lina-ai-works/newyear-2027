@@ -122,6 +122,23 @@ img{display:block}
   -webkit-overflow-scrolling:touch;scrollbar-width:none;
 }
 .wall-scroll::-webkit-scrollbar{display:none}
+
+/* ---------- 左右の送り（マウスの方向け） ---------- */
+.swipe{
+  position:fixed;top:50%;translate:0 -50%;z-index:22;
+  width:46px;height:46px;border-radius:50%;
+  /* どの壁の色でも見えるように、暗い丸に明るい矢印 */
+  background:rgba(22,24,27,.5);border:1px solid rgba(255,255,255,.5);
+  color:#FBFBF9;font-size:19px;line-height:1;
+  backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
+  box-shadow:0 3px 12px rgba(0,0,0,.3);
+  transition:background .2s;
+}
+.swipe:hover{background:rgba(22,24,27,.78)}
+.swipe.l{left:12px}
+.swipe.r{right:12px}
+/* 指で操作する画面では出しません */
+@media (hover:none){ .swipe{display:none !important} }
 /* 部屋の両端に置く飾り（作品と一緒に流れます） */
 .side-deco{flex:0 0 auto;align-self:center;pointer-events:none;
   position:relative;height:var(--deco-h,62svh);
@@ -397,6 +414,10 @@ img{display:block}
 <main id="gallery"><div id="rooms"></div></main>
 
 <!-- ナビ -->
+<!-- 左右の送り（マウスの方向け） -->
+<button class="swipe l" id="swl" aria-label="左へ">‹</button>
+<button class="swipe r" id="swr" aria-label="右へ">›</button>
+
 <nav id="nav">
   <button class="navbtn" id="prev">← 前の部屋</button>
   <div class="dots" id="dots"></div>
@@ -447,12 +468,12 @@ const CONFIG = {
    ・link はリンクを1つだけ。URLが空ならボタンは出ません
    ・参加しない人の行は、行ごと消してください */
 const GUESTS = [
-  { name:"ゲスト 01", title:"作品タイトル", file:"art01.png", icon:"icon01.png", link:{ label:"Instagram", url:"" } },
-  { name:"ゲスト 02", title:"作品タイトル", file:"art02.png", icon:"icon02.png", link:{ label:"Instagram", url:"" } },
-  { name:"ゲスト 03", title:"作品タイトル", file:"art03.png", icon:"icon03.png", link:{ label:"Instagram", url:"" } },
-  { name:"ゲスト 04", title:"作品タイトル", file:"art04.png", icon:"icon04.png", link:{ label:"Instagram", url:"" } },
-  { name:"ゲスト 05", title:"作品タイトル", file:"art05.png", icon:"icon05.png", link:{ label:"Instagram", url:"" } },
-  { name:"ゲスト 06", title:"作品タイトル", file:"art06.png", icon:"icon06.png", link:{ label:"Instagram", url:"" } },
+  { name:"mike（ミケ）", title:"初糸", file:"art01.jpg", icon:"icon01.jpg", link:{ label:"Instagram", url:"https://www.instagram.com/roomnumber2222ai/" } },
+  { name:"Reina", title:"", file:"art02.jpg", icon:"icon02.jpg", link:{ label:"Instagram", url:"https://www.instagram.com/07___gram/" } },
+  { name:"桜華", title:"祝祭の灯り", file:"art03.jpg", icon:"icon03.jpg", link:{ label:"Instagram", url:"https://www.instagram.com/usakuma.ruruu/" } },
+  { name:"TOMOE.", title:"星の祝福-Blessings of the Stars-", file:"art04.jpg", icon:"icon04.jpg", link:{ label:"Instagram", url:"https://www.instagram.com/tomoe_art2" } },
+  { name:"kirara", title:"花結び∞Eternal Bloom", file:"art05.jpg", icon:"icon05.jpg", link:{ label:"Gallery", url:"https://roseribbon-eng.github.io/irodori/" } },
+  { name:"みこ", title:"花ひらく新年\nA New Year in Bloom", file:"art06.jpg", icon:"icon06.jpg", link:{ label:"Instagram", url:"https://www.instagram.com/tiara_aiart/" } },
   { name:"ゲスト 07", title:"作品タイトル", file:"art07.png", icon:"icon07.png", link:{ label:"Instagram", url:"" } },
   { name:"ゲスト 08", title:"作品タイトル", file:"art08.png", icon:"icon08.png", link:{ label:"Instagram", url:"" } },
   { name:"ゲスト 09", title:"作品タイトル", file:"art09.png", icon:"icon09.png", link:{ label:"Instagram", url:"" } },
@@ -710,7 +731,25 @@ function go(i){
   [...dots.children].forEach((d, n) => d.classList.toggle('on', n === index));
   $('#prev').disabled = index === 0;
   $('#next').disabled = index === TOTAL - 1;
+  showSwipe();
 }
+
+/* 横に続きがある部屋のときだけ、左右の送りを出します */
+const scrolls = [scroll, pscroll];
+function showSwipe(){
+  const s = scrolls[index];
+  const can = !!s && s.scrollWidth > s.clientWidth + 4;
+  ['#swl','#swr'].forEach(k => { const b = $(k); if (b) b.style.display = can ? '' : 'none'; });
+}
+function slide(dir){
+  const s = scrolls[index];
+  if (!s) return;
+  s.scrollBy({ left: dir * s.clientWidth * 0.8, behavior:'smooth' });
+}
+$('#swl').addEventListener('click', () => slide(-1));
+$('#swr').addEventListener('click', () => slide(1));
+window.addEventListener('resize', showSwipe);
+
 $('#prev').addEventListener('click', () => go(index - 1));
 $('#next').addEventListener('click', () => go(index + 1));
 go(0);
