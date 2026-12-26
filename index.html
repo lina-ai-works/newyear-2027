@@ -4,9 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>新春の彩り</title>
+<!-- 先に読むのは庭だけ。襖と座敷は、庭が出てから読みます -->
 <link rel="preload" as="image" href="garden.jpg">
-<link rel="preload" as="image" href="fusuma.jpg">
-<link rel="preload" as="image" href="hall.jpg">
 <style>
 /* ============================================================
    お正月展 ― 入口
@@ -29,14 +28,23 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
 /* ---------- 庭 ---------- */
 .garden{position:fixed;inset:0;z-index:1;overflow:hidden}
+/* 庭は最初から見えています。白からの入りは #intro が受け持ちます
+   （演出が動かない端末でも、庭が消えないようにするためです） */
 .garden img{width:100%;height:100%;object-fit:cover;display:block;
   -webkit-user-select:none;user-select:none;-webkit-user-drag:none;
-  transform:scale(1.02);opacity:0}
-body.go .garden img{
-  animation:approach var(--approach) linear forwards,
-            appear 1.4s ease forwards}
+  transform:scale(1.02)}
+body.go .garden img{animation:approach var(--approach) linear forwards}
 @keyframes approach{from{transform:scale(1.02)}to{transform:scale(1.20)}}
-@keyframes appear{to{opacity:1}}
+/* スマホは奥へ進む幅をひかえめに。描く面積が減って、軽くなります */
+@media (max-aspect-ratio: 1/1){
+  body.go .garden img{animation:approach-sp var(--approach) linear forwards}
+}
+@keyframes approach-sp{from{transform:scale(1.01)}to{transform:scale(1.12)}}
+
+/* 白からの入り */
+#intro{position:fixed;inset:0;z-index:7;background:var(--paper);
+  opacity:1;pointer-events:none;transition:opacity 1.4s ease}
+body.go #intro{opacity:0}
 
 /* 庭がだんだん白くなっていきます */
 .fade{position:fixed;inset:0;z-index:2;pointer-events:none;
@@ -180,13 +188,14 @@ body.gone #white{opacity:1}
 <body>
 
 <div class="garden"><img src="garden.jpg" alt="雪の降る日本庭園" draggable="false"></div>
+<div id="intro" aria-hidden="true"></div>
 <div class="fade" aria-hidden="true"></div>
 <div class="snow" id="snow" aria-hidden="true"></div>
-<div class="beyond" aria-hidden="true"><img src="hall.jpg" alt="" draggable="false"></div>
+<div class="beyond" aria-hidden="true"><img data-src="hall.jpg" alt="" draggable="false"></div>
 
 <div class="fusuma" aria-hidden="true">
-  <div class="door l"><img src="fusuma.jpg" alt="" draggable="false"></div>
-  <div class="door r"><img src="fusuma.jpg" alt="" draggable="false"></div>
+  <div class="door l"><img data-src="fusuma.jpg" alt="" draggable="false"></div>
+  <div class="door r"><img data-src="fusuma.jpg" alt="" draggable="false"></div>
 </div>
 
 <header class="head">
@@ -283,6 +292,29 @@ function showDoors(){
 }
 requestAnimationFrame(() => document.body.classList.add('go'));
 let timer = setTimeout(showDoors, TIMING.approach * 1000);
+
+/* 襖と座敷は、庭が出てから読みにいきます。
+   細い回線で、いちばん最初に要る庭が後回しにならないようにするためです */
+let laterDone = false;
+function preloadLater(){
+  if (laterDone) return;
+  laterDone = true;
+  document.querySelectorAll('img[data-src]').forEach(im => {
+    im.src = im.getAttribute('data-src');
+    im.removeAttribute('data-src');
+  });
+}
+const gImg = document.querySelector('.garden img');
+if (gImg && gImg.complete && gImg.naturalWidth) setTimeout(preloadLater, 200);
+else if (gImg) gImg.addEventListener('load', () => setTimeout(preloadLater, 200), { once:true });
+setTimeout(preloadLater, 2500);   /* 念のため、遅くともここで読みます */
+
+/* 庭が読めなかったときは、白い画面で待たせずに襖へ進みます */
+if (gImg) gImg.addEventListener('error', () => {
+  clearTimeout(timer);
+  preloadLater();
+  timer = setTimeout(showDoors, 3000);
+}, { once:true });
 
 $('#skip').addEventListener('click', () => { clearTimeout(timer); showDoors(); });
 
