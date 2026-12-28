@@ -184,8 +184,9 @@ body.doors .skip{opacity:0;pointer-events:none}
 body.gone #white{opacity:1}
 
 @media (prefers-reduced-motion:reduce){
-  .garden img,.fade,.head > *,.rule{animation:none!important;opacity:1!important;
+  .garden img,.head > *,.rule{animation:none!important;opacity:1!important;
     transform:none!important}
+  .fade{display:none}
   .rule{width:min(220px,46vw)}
   .snow{display:none}
   .door::after{animation:none;opacity:.3}
