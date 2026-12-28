@@ -1,6 +1,14 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-DQ4CTR6HFD"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-DQ4CTR6HFD');
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GUEST ROOM</title>
@@ -386,7 +394,7 @@ img{display:block}
 .card .list-t{font-family:var(--mincho);font-size:clamp(17px,4.6vw,22px);letter-spacing:.18em;text-indent:.18em;margin:6px 0 8px}
 .card .list-lead{font-size:12.5px;line-height:1.9;color:#5A6168;white-space:pre-wrap;margin-bottom:22px}
 .people{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 14px;
-  text-align:center;margin-bottom:6px}
+  text-align:center;margin-bottom:6px;align-items:stretch}
 @media (max-width:420px){
   .people{grid-template-columns:repeat(3,1fr);gap:14px 6px}
   .person .icon{width:52px;height:52px;font-size:18px}
@@ -395,7 +403,9 @@ img{display:block}
 }
 /* 一覧の部屋は、上下のボタンにかからない位置に */
 .card.guests{margin-top:calc(10px + env(safe-area-inset-top))}
-.person{display:flex;flex-direction:column;align-items:center;gap:7px}
+.person{display:flex;flex-direction:column;align-items:center;gap:7px;height:100%}
+/* お名前が2行になっても、ボタンの高さがそろうようにします */
+.person a{margin-top:auto}
 .person .icon{width:64px;height:64px;border-radius:50%;overflow:hidden;flex:0 0 auto;
   background:#EFEAE0;box-shadow:0 0 0 1px rgba(60,68,75,.12),0 4px 12px rgba(38,42,46,.16);
   display:flex;align-items:center;justify-content:center;
